@@ -168,3 +168,10 @@
 @media (prefers-reduced-motion: reduce) {
   .space { transition: none; }
 }
+.projectOpen { padding: 0; color: #173f94; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+.desktop .projectOpen { cursor: pointer; }
+.projectOpen:hover { color: #081e53; }
+.noteBody .repoLink { margin-left: 5px; text-decoration: none; }
+.demoChip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border: 1px solid #0003; border-radius: 999px; background: #ffffff8c; font-size: 11px; font-weight: 600; vertical-align: 2px; }
+.demoChip:hover { background: #fff; }
+.demoChip span { font-size: 9px; }

@@ -81,6 +81,7 @@ export const work: Entry[] = [
 ];
 
 export type Project = {
+  slug: string;
   name: string;
   award?: string;
   blurb: string;
@@ -88,10 +89,13 @@ export type Project = {
   stack: string[];
   period: string;
   href?: string;
+  // YouTube video shown in Quick Look; the poster lives in public/projects.
+  demo?: { youtube: string; poster: string; source: string };
 };
 
 export const projects: Project[] = [
   {
+    slug: "personalab",
     name: "PersonaLab",
     award: "1st place — NYU Buildathon",
     period: "Feb 2026",
@@ -103,8 +107,14 @@ export const projects: Project[] = [
     ],
     stack: ["TypeScript", "Next.js", "BullMQ", "PostgreSQL", "Docker"],
     href: "https://github.com/ktpei/persona-lab",
+    demo: {
+      youtube: "19Ds9QMQLrI",
+      poster: "/projects/personalab-demo.jpg",
+      source: "https://devpost.com/software/personalab-43h7mk",
+    },
   },
   {
+    slug: "agentos",
     name: "AgentOS",
     award: "1st place — Claude Hackathon, Columbia",
     period: "Apr 2026",
@@ -118,6 +128,7 @@ export const projects: Project[] = [
     href: "https://github.com/ktpei/AgentOS",
   },
   {
+    slug: "compco",
     name: "Compco",
     award: "Co-founder",
     period: "Apr 2023 — Aug 2024",

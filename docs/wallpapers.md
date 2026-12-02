@@ -6,7 +6,9 @@ The portfolio uses a Mac Stickies-style desktop. **Wallpapers** starts at the to
 
 ## Desktop folders
 
-**Wallpapers**, **Files**, and **Archive** share the supplied [`desktop-folder.png`](../public/desktop-folder.png) sprite and start 100 px apart vertically with 64 px icons on wide screens. They stay attached to the portfolio desktop when switching to the Ideas Board. Drag a folder to move it, or focus it and use the arrow keys. The browser restores each saved position before showing its folder. **Archive** is empty.
+**Wallpapers**, **Files**, and **Archive** share the supplied [`desktop-folder.png`](../public/desktop-folder.png) sprite and start 100 px apart vertically with 64 px icons on wide screens. They stay attached to the portfolio desktop when switching to the Ideas Board. Drag a folder to move it, or focus it and use the arrow keys. The browser restores each saved position before showing its folder.
+
+**Archive** lists the projects from `src/content.ts` in a Finder list view with Name, Date, and Kind columns. Projects with a demo video are listed as **Movie**, the rest as **Note**. Select a row and press Space to Quick Look it. A movie plays the YouTube demo through `youtube-nocookie.com`, and a note shows the project summary. Double-click a row, press Command-O, or choose **Open on Desktop** in Quick Look to open the project sticky. A folder whose window contains an element with `data-autofocus` focuses it on open.
 
 **Files** contains a link to [Kevin's résumé PDF](../public/files/Kevin-Pei-Resume.pdf), which opens in a new tab. Click outside an open desktop folder window or press Escape to close it.
 
