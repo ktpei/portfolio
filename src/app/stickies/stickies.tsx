@@ -8,6 +8,7 @@ import { education, highSchool, intro, links, projects, site, skills, work } fro
 import { StickyWindow, type StickyColor, type StickyPlacement } from "./sticky-window";
 import { DesktopFolder } from "./desktop-folder";
 import { WallpaperPicker } from "./wallpapers";
+import { ProjectArchive, ProjectDetails, QuickLook } from "./projects";
 import { clearDesktopPreferences, useDesktopPreference } from "./use-desktop-preference";
 import folderStyles from "./wallpapers.module.css";
 import styles from "./stickies.module.css";
@@ -16,7 +17,7 @@ import type { BoardMenu } from "../board/bulletin-board";
 
 const BulletinBoard = dynamic(() => import("../board/bulletin-board").then((module) => module.BulletinBoard));
 
-type NoteId = "about" | "work" | "projects" | "contact" | "education" | "toolkit";
+type NoteId = "about" | "work" | "projects" | "contact" | "education" | "toolkit" | `project-${string}`;
 type Note = StickyPlacement & { id: NoteId; color: StickyColor };
 const colors: StickyColor[] = ["yellow", "blue", "pink", "green", "purple", "gray"];
 const notes: Note[] = [
@@ -27,10 +28,16 @@ const notes: Note[] = [
   { id: "education", title: "A note on school", color: "purple", x: 37, y: 531, width: 28, height: 278 },
   { id: "toolkit", title: "My toolkit", color: "gray", x: 70, y: 577, width: 27, height: 240 },
 ];
-const defaultPalette = Object.fromEntries(notes.map(({ id, color }) => [id, color])) as Record<NoteId, StickyColor>;
+// Project stickies open from "Things I've built" or Archive, cascading beside the projects note.
+const projectNotes: Note[] = projects.map((project, index) => ({ id: `project-${project.slug}`, title: project.name, color: "pink", x: 41 + index * 3, y: 60 + index * 45, width: 29, height: 560 }));
+const allNotes = [...notes, ...projectNotes];
+const isProjectNote = (id: NoteId) => id.startsWith("project-");
+const defaultPalette = Object.fromEntries(allNotes.map(({ id, color }) => [id, color])) as Record<NoteId, StickyColor>;
 const defaultStack: NoteId[] = [...notes.slice(1).map((note) => note.id), "about"];
 
-function NoteContent({ id }: { id: NoteId }) {
+function NoteContent({ id, openProject, preview }: { id: NoteId; openProject: (slug: string) => void; preview: (slug: string) => void }) {
+  const project = projects.find((item) => `project-${item.slug}` === id);
+  if (project) return <ProjectDetails project={project} onPlay={() => preview(project.slug)} />;
   if (id === "about") return <>
     <div className={styles.profile}>
       <div><h1>{intro.title}</h1><p>{site.role}<br />{site.location}</p></div>
@@ -59,7 +66,11 @@ function NoteContent({ id }: { id: NoteId }) {
   if (id === "projects") return <>
     <h2>Things I’ve built</h2>
     {projects.map((project) => <section key={project.name} className={styles.entry}>
-      <h3>{project.href ? <a href={project.href} target="_blank" rel="noreferrer">{project.name} ↗</a> : project.name}</h3>
+      <h3>
+        <button type="button" className={styles.projectOpen} onClick={() => openProject(project.slug)} aria-label={`Open the ${project.name} note`}>{project.name}</button>
+        {project.href && <a href={project.href} target="_blank" rel="noreferrer" className={styles.repoLink} aria-label={`${project.name} on GitHub`}>↗</a>}
+        {project.demo && <button type="button" className={styles.demoChip} onClick={() => preview(project.slug)}><span aria-hidden="true">▶</span> Demo</button>}
+      </h3>
       {project.award && <p className={styles.meta}>{project.award}</p>}
       <p>{project.blurb}</p>
     </section>)}
@@ -85,6 +96,10 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
   const [active, setActive] = useDesktopPreference<NoteId>("portfolio:active", "about");
   const [stack, setStack] = useDesktopPreference("portfolio:stack", defaultStack);
   const [closed, setClosed] = useDesktopPreference<NoteId[]>("portfolio:closed", []);
+  // Project stickies start closed, so they track which ones are open instead.
+  const [openProjects, setOpenProjects] = useDesktopPreference<NoteId[]>("portfolio:projects", []);
+  const [quickLook, setQuickLook] = useState<string | null>(null);
+  const isOpen = (id: NoteId) => isProjectNote(id) ? openProjects.includes(id) : !closed.includes(id);
   const [collapsed, setCollapsed] = useDesktopPreference<NoteId[]>("portfolio:collapsed", []);
   const [savedColors, setPalette] = useDesktopPreference<Partial<Record<NoteId, StickyColor>>>("portfolio:palette", {});
   const palette = { ...defaultPalette, ...savedColors };
@@ -118,18 +133,25 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
     setStack((previous) => previous[previous.length - 1] === id ? previous : [...previous.filter((item) => item !== id), id]);
   }
   function show(id: NoteId) {
-    setClosed((previous) => previous.filter((item) => item !== id));
+    if (isProjectNote(id)) setOpenProjects((previous) => previous.includes(id) ? previous : [...previous, id]);
+    else setClosed((previous) => previous.filter((item) => item !== id));
     setCollapsed((previous) => previous.filter((item) => item !== id));
     activate(id); setMenu(null);
     requestAnimationFrame(() => {
       const element = document.getElementById(id);
       element?.focus({ preventScroll: true });
+      if (!matchMedia("(min-width: 1000px)").matches) element?.scrollIntoView({ block: "nearest" });
     });
+  }
+  function openProject(slug: string) {
+    document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((dialog) => dialog.close());
+    show(`project-${slug}`);
   }
   function toggleCollapsed(id: NoteId) { setCollapsed((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]); }
   function reset() {
     clearDesktopPreferences("window:portfolio:");
     setClosed([]);
+    setOpenProjects([]);
     setCollapsed([]);
     setActive("about");
     setStack(defaultStack);
@@ -137,8 +159,9 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
     setMenu(null);
   }
   function closeNote(id: NoteId) {
-    setClosed((previous) => [...new Set([...previous, id])]);
-    const next = [...stack].reverse().find((item) => item !== id && !closed.includes(item));
+    if (isProjectNote(id)) setOpenProjects((previous) => previous.filter((item) => item !== id));
+    else setClosed((previous) => [...new Set([...previous, id])]);
+    const next = [...stack].reverse().find((item) => item !== id && isOpen(item));
     if (next) setActive(next);
     setMenu(null);
     requestAnimationFrame(() => {
@@ -162,9 +185,10 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
         }
         return;
       }
-      const note = notes.find((item) => item.id === hash);
+      const note = allNotes.find((item) => item.id === hash);
       if (note) {
-        setClosed((previous) => previous.filter((item) => item !== note.id));
+        if (isProjectNote(note.id)) setOpenProjects((previous) => previous.includes(note.id) ? previous : [...previous, note.id]);
+        else setClosed((previous) => previous.filter((item) => item !== note.id));
         setCollapsed((previous) => previous.filter((item) => item !== note.id));
         setActive(note.id);
         setStack((previous) => [...previous.filter((item) => item !== note.id), note.id]);
@@ -176,7 +200,7 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
     return () => { clearTimeout(initial); window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); };
-  }, [setActive, setClosed, setCollapsed, setStack]);
+  }, [setActive, setClosed, setCollapsed, setOpenProjects, setStack]);
 
   useEffect(() => {
     const update = () => setClock(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date()).replaceAll(",", ""));
@@ -254,16 +278,16 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
         <a href={links[0].href}>Email Kevin…</a><hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Open idea board</Link><hr />
         {isBoard
           ? <button disabled={!board?.active} onClick={() => { setMenu(null); if (board?.active) board.close(board.active); }}>Close note</button>
-          : <button disabled={closed.includes(active)} onClick={() => closeNote(active)}>Close note</button>}
+          : <button disabled={!isOpen(active)} onClick={() => closeNote(active)}>Close note</button>}
         {isBoard && board?.ownerAvailable && <><hr /><button onClick={() => { setMenu(null); if (board.owner) board.signOut(); else board.ownerAccess(); }}>{board.owner ? "Sign Out" : "Owner Access…"}</button></>}
       </>)}
-      {!isBoard && menuButton("Color", <>{colors.map((color) => <button key={color} disabled={closed.includes(active)} onClick={() => { setPalette((previous) => ({ ...previous, [active]: color })); setMenu(null); }}><span className={`${styles.colorSwatch} ${styles[color]}`} />{color === "gray" ? "Gray" : color[0].toUpperCase() + color.slice(1)}<span className={styles.menuCheck}>{palette[active] === color ? "✓" : ""}</span></button>)}</>)}
+      {!isBoard && menuButton("Color", <>{colors.map((color) => <button key={color} disabled={!isOpen(active)} onClick={() => { setPalette((previous) => ({ ...previous, [active]: color })); setMenu(null); }}><span className={`${styles.colorSwatch} ${styles[color]}`} />{color === "gray" ? "Gray" : color[0].toUpperCase() + color.slice(1)}<span className={styles.menuCheck}>{palette[active] === color ? "✓" : ""}</span></button>)}</>)}
       {menuButton("Window", isBoard ? <>
         <button disabled={!board} onClick={() => { setMenu(null); board?.arrangeAll(); }}>Arrange All</button>
         <button disabled={!board?.active} onClick={() => { setMenu(null); if (board?.active) board.toggleCollapsed(board.active); }}>{board?.collapsed ? "Expand" : "Collapse"} Note</button>
         {board && board.notes.length > 0 && <><hr />{board.notes.map((note) => <button key={note.id} onClick={() => { setMenu(null); board.show(note.id); }}><span className={styles.windowCheck}>{board.active === note.id ? "✓" : ""}</span><span className={styles.menuLabel}>{note.title}</span>{note.closed && <span className={styles.hiddenLabel}>closed</span>}</button>)}</>}
         <hr /><Link href="/" onClick={(event) => switchDesktop(event, false)}>Portfolio notes</Link>
-      </> : <><button onClick={reset}>Arrange All</button><button disabled={closed.includes(active)} onClick={() => { toggleCollapsed(active); setMenu(null); requestAnimationFrame(() => document.getElementById(active)?.focus({ preventScroll: true })); }}>{collapsed.includes(active) ? "Expand" : "Collapse"} Note</button><hr />{notes.map((note) => <button key={note.id} onClick={() => show(note.id)}><span className={styles.windowCheck}>{active === note.id && !closed.includes(note.id) ? "✓" : ""}</span>{note.title}{closed.includes(note.id) && <span className={styles.hiddenLabel}>closed</span>}</button>)}<hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Idea board</Link></>)}
+      </> : <><button onClick={reset}>Arrange All</button><button disabled={!isOpen(active)} onClick={() => { toggleCollapsed(active); setMenu(null); requestAnimationFrame(() => document.getElementById(active)?.focus({ preventScroll: true })); }}>{collapsed.includes(active) ? "Expand" : "Collapse"} Note</button><hr />{allNotes.filter((note) => !isProjectNote(note.id) || isOpen(note.id)).map((note) => <button key={note.id} onClick={() => show(note.id)}><span className={styles.windowCheck}>{active === note.id && isOpen(note.id) ? "✓" : ""}</span>{note.title}{!isOpen(note.id) && <span className={styles.hiddenLabel}>closed</span>}</button>)}<hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Idea board</Link></>)}
       {menuButton("Help", <>{isBoard ? <p className={styles.menuDescription}>Drag a sticky by its title bar.<br />Double-click the bar to collapse it.<br />Resize from the bottom-right corner.<br />Choose Window › Arrange All to restore the board.</p> : <><strong className={styles.menuHeading}>Make yourself at home.</strong><p className={styles.menuDescription}>Drag a note by its title bar.<br />Double-click the bar to fold it up.<br />Resize from the bottom-right corner.<br />Use Window to reopen a note.<br />Select a note, then choose a Color.</p><p className={styles.menuDescription}>Keyboard: focus a title bar.<br />Arrow keys move; Shift + arrows resize.</p></>}<hr />{isBoard ? <Link href="/" onClick={(event) => switchDesktop(event, false)}>Show portfolio notes</Link> : <button onClick={reset}>Show all notes</button>}</>)}
       <div className={styles.menuRight}><span className={styles.owner}>{site.name}</span><time aria-label={`New York time: ${clock}`}>{clock}</time></div>
     </header>
@@ -283,16 +307,19 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
             </a>
           </div>
         </DesktopFolder>
-        <DesktopFolder name="Archive" slot={2} onOpen={() => setMenu(null)} />
+        <DesktopFolder name="Archive" slot={2} onOpen={() => setMenu(null)}>
+          <ProjectArchive onPreview={setQuickLook} onOpen={openProject} />
+        </DesktopFolder>
         <div className={styles.workspace}>
-          {notes.filter((note) => !closed.includes(note.id)).map((note) => <StickyWindow key={`${note.id}-${arrangement}`} note={note} active={active === note.id} color={palette[note.id]} order={stack.indexOf(note.id) + 1} collapsed={collapsed.includes(note.id)} onActivate={() => activate(note.id)} onClose={() => closeNote(note.id)} onCollapse={() => toggleCollapsed(note.id)}><NoteContent id={note.id} /></StickyWindow>)}
-          {closed.length === notes.length && <div className={styles.empty}><p>All tucked away.</p><button onClick={reset}>Reopen my notes</button></div>}
+          {allNotes.filter((note) => isOpen(note.id)).map((note) => <StickyWindow key={`${note.id}-${arrangement}`} note={note} active={active === note.id} color={palette[note.id] ?? note.color} order={stack.indexOf(note.id) + 1} collapsed={collapsed.includes(note.id)} onActivate={() => activate(note.id)} onClose={() => closeNote(note.id)} onCollapse={() => toggleCollapsed(note.id)}><NoteContent id={note.id} openProject={openProject} preview={setQuickLook} /></StickyWindow>)}
+          {!allNotes.some((note) => isOpen(note.id)) && <div className={styles.empty}><p>All tucked away.</p><button onClick={reset}>Reopen my notes</button></div>}
         </div>
       </section>
       <section ref={boardRef} id="board-desktop" tabIndex={-1} inert={!isBoard} className={`${styles.space} ${styles.boardSpace}`} aria-label="Idea Board desktop">
         <div className={styles.boardSurface}>{boardVisited && <BulletinBoard active={isBoard} onMenu={setBoard} />}</div>
       </section>
     </main>
+    <QuickLook slug={quickLook} onClose={() => setQuickLook(null)} onOpen={openProject} />
     {!isBoard && <footer className={styles.footer}><span>Kevin Pei’s desktop</span><button onClick={reset}>Arrange all notes</button></footer>}
   </div>;
 }

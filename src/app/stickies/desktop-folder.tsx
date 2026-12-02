@@ -26,6 +26,7 @@ export function DesktopFolder({ name, slot, onOpen, children }: {
     if (dialog.current?.open) return;
     onOpen();
     dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
   }
 
   function place(button: HTMLButtonElement, left: number, top: number) {
