@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useQueries } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { notePlainText, parseNoteText, seedNotes, type BoardNote, type BoardSnapshot } from "@/lib/board";
@@ -11,7 +11,22 @@ import { Comments, Dialog, NoteEditor, OwnerUnlock, type Mutate } from "./board-
 import styles from "./board.module.css";
 
 type Connection = "loading" | "online" | "offline";
-type BoardProps = { active: boolean };
+type BoardProps = { active: boolean; onMenu?: (menu: BoardMenu) => void };
+export type BoardMenu = {
+  notes: { id: string; title: string; closed: boolean }[];
+  active?: string;
+  collapsed: boolean;
+  owner: boolean;
+  ownerAvailable: boolean;
+  writable: boolean;
+  arrangeAll: () => void;
+  show: (id: string) => void;
+  close: (id: string) => void;
+  toggleCollapsed: (id: string) => void;
+  newNote: () => void;
+  ownerAccess: () => void;
+  signOut: () => void;
+};
 type LiveBoard = { snapshot?: BoardSnapshot; connection: Connection };
 type BoardDialog = { kind: "unlock" | "new" } | { kind: "edit" | "comments"; id: string };
 
@@ -51,7 +66,7 @@ function LiveBulletinBoard(props: BoardProps) {
   return <BoardView {...props} live={{ snapshot: snapshot instanceof Error ? undefined : snapshot, connection }} />;
 }
 
-function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
+function BoardView({ active, onMenu, live }: BoardProps & { live?: LiveBoard }) {
   const [data, setData] = useState<BoardSnapshot>({ notes: seedNotes, comments: [], mode: "preview" });
   const [localConnection, setConnection] = useState<Connection>("loading");
   const [closed, setClosed, restoredClosed] = useDesktopPreference<string[]>("board:closed", []);
@@ -61,8 +76,7 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
   const [dialog, setDialog] = useState<BoardDialog | null>(null);
   const [ownerKey, setOwnerKey] = useState("");
   const [reactionError, setReactionError] = useState("");
-  const arrangeButton = useRef<HTMLButtonElement>(null);
-  const ownerButton = useRef<HTMLButtonElement>(null);
+  const boardRef = useRef<HTMLElement>(null);
   const dialogTrigger = useRef<HTMLElement | null>(null);
   if (!active && dialog) setDialog(null);
   if (live?.snapshot && live.snapshot !== data) setData(live.snapshot);
@@ -142,12 +156,27 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
     setCollapsed([]);
     setStack([]);
     setArrangement((value) => value + 1);
+    requestAnimationFrame(() => boardRef.current?.focus({ preventScroll: true }));
+  }
+
+  function showNote(id: string) {
+    setClosed((previous) => previous.filter((item) => item !== id));
+    setCollapsed((previous) => previous.filter((item) => item !== id));
+    activate(id);
+    requestAnimationFrame(() => {
+      const note = document.getElementById(`idea-${id}`);
+      note?.focus({ preventScroll: true });
+      note?.scrollIntoView({ block: "nearest" });
+    });
   }
 
   function closeNote(id: string) {
-    setClosed((previous) => [...previous, id]);
+    setClosed((previous) => [...new Set([...previous, id])]);
     setStack((previous) => previous.filter((item) => item !== id));
-    arrangeButton.current?.focus();
+    // Like native Stickies, focus moves to the next note in front.
+    const next = [...stack].reverse().find((item) => item !== id && !closed.includes(item) && notes.some((note) => note.id === item))
+      ?? notes.find((note) => note.id !== id && !closed.includes(note.id))?.id;
+    requestAnimationFrame(() => (next ? document.getElementById(`idea-${next}`) : boardRef.current)?.focus({ preventScroll: true }));
   }
 
   function toggleCollapsed(id: string) {
@@ -157,25 +186,43 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
   const visibleNotes = notes.filter((note) => !closed.includes(note.id));
   const selectedNote = dialog && "id" in dialog ? notes.find((note) => note.id === dialog.id) : undefined;
   const writable = data.mode !== "preview" && connection === "online";
-  function openDialog(next: BoardDialog, trigger: HTMLElement) {
+  function openDialog(next: BoardDialog, trigger: HTMLElement | null) {
     dialogTrigger.current = trigger;
     setDialog(next);
   }
 
   function closeDialog(focusTarget = dialogTrigger.current) {
     setDialog(null);
-    requestAnimationFrame(() => (focusTarget?.isConnected ? focusTarget : arrangeButton.current)?.focus());
+    requestAnimationFrame(() => (focusTarget?.isConnected ? focusTarget : boardRef.current)?.focus({ preventScroll: true }));
   }
 
-  return <section className={styles.board} aria-label="Idea board">
-    <div className={styles.toolbar}>
-      <div className={styles.boardHeading}>
-        <h1>Idea board</h1>
-        <p>Feel free to leave comments.</p>
-      </div>
-      {ownerKey && <button type="button" aria-haspopup="dialog" disabled={!writable} onClick={(event) => openDialog({ kind: "new" }, event.currentTarget)}>New sticky</button>}
-      <button type="button" ref={arrangeButton} onClick={arrangeAll}>Arrange all notes</button>
-      {data.mode !== "preview" && <button type="button" ref={ownerButton} aria-haspopup={ownerKey ? undefined : "dialog"} onClick={(event) => ownerKey ? setOwnerKey("") : openDialog({ kind: "unlock" }, event.currentTarget)}>{ownerKey ? "Sign out" : "Owner access"}</button>}
+  // The desktop's menu bar shows these commands while the board is in front.
+  const activeNote = visibleNotes.some((note) => note.id === stack.at(-1)) ? stack.at(-1) : undefined;
+  const menuSignature = JSON.stringify([notes.map((note) => [note.id, note.title]), closed, collapsed, stack, ownerKey !== "", data.mode, writable]);
+  const publishMenu = useEffectEvent(() => onMenu?.({
+    notes: notes.map((note) => ({ id: note.id, title: notePlainText(note.title), closed: closed.includes(note.id) })),
+    active: activeNote,
+    collapsed: activeNote !== undefined && collapsed.includes(activeNote),
+    owner: ownerKey !== "",
+    ownerAvailable: data.mode !== "preview",
+    writable,
+    arrangeAll,
+    show: showNote,
+    close: closeNote,
+    toggleCollapsed: (id) => {
+      toggleCollapsed(id);
+      requestAnimationFrame(() => document.getElementById(`idea-${id}`)?.focus({ preventScroll: true }));
+    },
+    newNote: () => openDialog({ kind: "new" }, null),
+    ownerAccess: () => openDialog({ kind: "unlock" }, null),
+    signOut: () => setOwnerKey(""),
+  }));
+  useEffect(() => publishMenu(), [menuSignature]);
+
+  return <section ref={boardRef} tabIndex={-1} className={styles.board} aria-label="Idea board">
+    <div className={styles.boardHeading}>
+      <h1>Idea board</h1>
+      <p>Feel free to leave comments.</p>
     </div>
     {connection === "offline" && <p role="status" className={styles.notice}>Reconnecting to the board. Showing the last loaded ideas.</p>}
     {reactionError && <p role="alert" className={styles.notice}>{reactionError}</p>}
@@ -208,12 +255,12 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
           {ownerKey && <button type="button" className={styles.edit} aria-haspopup="dialog" disabled={!writable} onClick={(event) => openDialog({ kind: "edit", id: note.id }, event.currentTarget)}>Edit</button>}
         </StickyWindow>;
       })}
-    </div></div> : <p className={styles.notice}>{notes.length ? "All notes are closed." : "No ideas here."}</p>}
+    </div></div> : notes.length ? <div className={styles.notice}><p>All notes are closed.</p><button type="button" onClick={arrangeAll}>Reopen all notes</button></div> : <p className={styles.notice}>No ideas here.</p>}
     {dialog?.kind === "unlock" && <Dialog title="Owner access" onClose={closeDialog}>
-      <OwnerUnlock onUnlock={(key) => { setOwnerKey(key); closeDialog(ownerButton.current); }} />
+      <OwnerUnlock onUnlock={(key) => { setOwnerKey(key); closeDialog(); }} />
     </Dialog>}
     {(dialog?.kind === "new" || dialog?.kind === "edit") && <Dialog title={dialog.kind === "edit" ? "Edit sticky" : "New sticky"} onClose={closeDialog}>
-      {dialog.kind === "new" || selectedNote ? <NoteEditor note={selectedNote} disabled={!writable} mutate={mutate} onDone={(removed) => closeDialog(removed ? arrangeButton.current : dialogTrigger.current)} /> : <p>This sticky was removed.</p>}
+      {dialog.kind === "new" || selectedNote ? <NoteEditor note={selectedNote} disabled={!writable} mutate={mutate} onDone={(removed) => closeDialog(removed ? null : dialogTrigger.current)} /> : <p>This sticky was removed.</p>}
     </Dialog>}
     {dialog?.kind === "comments" && <Dialog title={selectedNote ? `Comments on ${notePlainText(selectedNote.title)}` : "Comments"} onClose={closeDialog} sheet={!!selectedNote}>
       {selectedNote ? <Comments noteId={selectedNote.id} comments={data.comments.filter((comment) => comment.noteId === selectedNote.id)}
