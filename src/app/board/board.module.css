@@ -104,6 +104,7 @@
 .comments { display: grid; gap: 10px; }
 .comments li { border-bottom: 1px solid #c4c6bf; padding-bottom: 8px; }
 .comments li p { white-space: pre-wrap; }
+.commentDate { margin-left: 4px; color: #6e6e73; font-size: 11px; }
 .comments button { text-decoration: underline; min-height: 44px; }
 .dialog [role="alert"] { color: #9b2440; }
 
