@@ -20,6 +20,8 @@ export function Dialog({ title, onClose, children, sheet = false }: { title: str
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // Start in the first field, as a macOS sheet does, rather than on the close button.
+    dialog?.querySelector<HTMLElement>("input:not([tabindex='-1']), textarea, select")?.focus();
     return () => dialog?.close();
   }, []);
 
