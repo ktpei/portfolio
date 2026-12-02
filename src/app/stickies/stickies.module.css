@@ -110,7 +110,6 @@
 .portfolioSpace { padding-left: 96px; }
 .portfolioSpace > .workspace { height: 100%; width: 100%; }
 .portfolioSpace .noteBody { overflow-y: auto; }
-.portfolioSpace .noteTitle { opacity: 1; }
 @media (min-width: 1000px) {
   .workspace > .note {
     max-width: calc(100% - 12px);
@@ -141,7 +140,6 @@
   .portfolioSpace .note { min-height: 0; }
   .note { position: relative; left: auto; top: auto; width: 100%; height: auto; max-height: 520px; transform: none; }
   .noteBar { touch-action: auto; cursor: default; }
-  .noteTitle { opacity: .65; }
   .noteBody { max-height: 475px; padding: 17px; }
   .resizeGrip { display: none; }
   .owner { display: none; }
