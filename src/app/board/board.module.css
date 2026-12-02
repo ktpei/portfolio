@@ -67,7 +67,7 @@
 }
 
 .ideaBody .edit { color: #173f94; margin-top: 8px; font-size: 12px; min-height: 30px; }
-.board :is(.heart, .comment) { color: #353434; }
+.board :is(.heart, .comment) { color: #353434; width: auto; min-width: 25px; padding-inline: 6px; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .board :is(.heart, .comment):hover:not(:disabled) { background: #0001; }
 .board :is(.heart, .comment):focus-visible { outline-offset: -2px; }
 :is(.heart, .comment) svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
@@ -137,4 +137,5 @@
 @media (max-width: 600px) {
   .workspace .ideaBody { max-height: 16rem; overflow: auto; }
   .ideaBody .edit { min-height: 44px; }
+  .board :is(.heart, .comment) { min-width: 34px; }
 }

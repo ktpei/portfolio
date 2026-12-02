@@ -183,6 +183,7 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
       {notes.map((note) => {
         if (closed.includes(note.id)) return null;
         const title = notePlainText(note.title);
+        const commentCount = data.comments.filter((comment) => comment.noteId === note.id).length;
         return <StickyWindow
           key={`${note.id}-${arrangement}`}
           note={{ id: `idea-${note.id}`, title, x: 0, y: 0, width: 28, height: 184 }}
@@ -196,8 +197,9 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
           bodyClassName={styles.ideaBody}
           titleBarActions={<>
             <NoteLike note={note} disabled={!writable} mutate={mutate} onError={setReactionError} />
-            <button type="button" className={styles.comment} title="Comments" aria-label="Comments" aria-haspopup="dialog" onClick={(event) => openDialog({ kind: "comments", id: note.id }, event.currentTarget)}>
+            <button type="button" className={styles.comment} title="Comments" aria-label={commentCount ? `Comments (${commentCount})` : "Comments"} aria-haspopup="dialog" onClick={(event) => openDialog({ kind: "comments", id: note.id }, event.currentTarget)}>
               <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5.5A7 7 0 0 1 11 4h2a7 7 0 0 1 7 7Z" /></svg>
+              {commentCount > 0 && commentCount}
             </button>
           </>}
         >
@@ -250,9 +252,11 @@ function NoteLike({ note, disabled, mutate, onError }: { note: BoardNote; disabl
     }
   }
 
+  const likes = Math.max(0, note.score ?? 0);
   return (
-    <button type="button" className={styles.heart} title={liked ? "Unlike" : "Like"} aria-label="Like this idea" aria-pressed={liked} disabled={disabled || busy} onClick={() => void toggleLike()}>
+    <button type="button" className={styles.heart} title={liked ? "Unlike" : "Like"} aria-label={likes ? `Like this idea (${likes})` : "Like this idea"} aria-pressed={liked} disabled={disabled || busy} onClick={() => void toggleLike()}>
       <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8Z" /></svg>
+      {likes > 0 && likes}
     </button>
   );
 }
