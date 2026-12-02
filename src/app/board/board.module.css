@@ -40,8 +40,13 @@
 .notesScroll:focus-visible { outline: 2px solid #1859a5; outline-offset: -2px; }
 .board .workspace { isolation: isolate; }
 
+/* Wide screens tile the ideas in three columns. Each sticky fits its text until the visitor resizes it. */
 @media (min-width: 1000px) {
-  .board .workspace { min-height: calc(222px * var(--rows) + 52px); }
+  .board .workspace { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 38px 5%; align-items: start; padding: 24px 3% 52px; }
+  .board .workspace > article { position: relative; left: auto; top: auto; width: 100%; height: auto; max-width: none; max-height: 360px; transform: translate(var(--offset-x), var(--offset-y)); }
+  .board .workspace > article:nth-child(3n + 2) { margin-top: 18px; }
+  /* A resized sticky keeps its original row height so the notes below it stay put. */
+  .board .workspace > article[data-resized] { width: var(--width); height: var(--height); max-height: none; margin-bottom: calc(var(--slot) - var(--height)); }
 }
 
 @media (max-width: 999px) {

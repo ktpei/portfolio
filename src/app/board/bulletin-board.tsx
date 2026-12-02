@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useQueries } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { notePlainText, parseNoteText, seedNotes, type BoardNote, type BoardSnapshot } from "@/lib/board";
@@ -179,15 +179,13 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
     </div>
     {connection === "offline" && <p role="status" className={styles.notice}>Reconnecting to the board. Showing the last loaded ideas.</p>}
     {reactionError && <p role="alert" className={styles.notice}>{reactionError}</p>}
-    {visibleNotes.length ? <div className={styles.notesScroll} tabIndex={0} role="region" aria-label="Idea board notes"><div className={`${stickyStyles.workspace} ${styles.workspace}`} style={{ "--rows": Math.ceil(notes.length / 3) } as CSSProperties}>
-      {notes.map((note, position) => {
+    {visibleNotes.length ? <div className={styles.notesScroll} tabIndex={0} role="region" aria-label="Idea board notes"><div className={`${stickyStyles.workspace} ${styles.workspace}`}>
+      {notes.map((note) => {
         if (closed.includes(note.id)) return null;
         const title = notePlainText(note.title);
-        const column = position % 3;
-        const row = Math.floor(position / 3);
         return <StickyWindow
           key={`${note.id}-${arrangement}`}
-          note={{ id: `idea-${note.id}`, title, x: 3 + column * 33, y: 24 + row * 222 + (column === 1 ? 18 : 0), width: 28, height: 184 }}
+          note={{ id: `idea-${note.id}`, title, x: 0, y: 0, width: 28, height: 184 }}
           color={note.color === "lavender" ? "purple" : note.color}
           active={stack.at(-1) === note.id}
           order={notes.length + stack.indexOf(note.id) + 1}
