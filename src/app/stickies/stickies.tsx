@@ -12,6 +12,8 @@ import { clearDesktopPreferences, useDesktopPreference } from "./use-desktop-pre
 import folderStyles from "./wallpapers.module.css";
 import styles from "./stickies.module.css";
 
+import type { BoardMenu } from "../board/bulletin-board";
+
 const BulletinBoard = dynamic(() => import("../board/bulletin-board").then((module) => module.BulletinBoard));
 
 type NoteId = "about" | "work" | "projects" | "contact" | "education" | "toolkit";
@@ -90,6 +92,7 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
   const [arrangement, setArrangement] = useState(0);
   const [clock, setClock] = useState("New York");
   const [wallpaper, setWallpaper] = useDesktopPreference<string | null>("wallpaper", null);
+  const [board, setBoard] = useState<BoardMenu | null>(null);
   const menuRef = useRef<HTMLElement>(null);
   const notesRef = useRef<HTMLElement>(null);
   const boardRef = useRef<HTMLElement>(null);
@@ -246,10 +249,22 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
     }}>
       <Link href="/" onClick={(event) => switchDesktop(event, false)} className={styles.brand} aria-label="Kevin Pei home">kp</Link>
       {menuButton("Stickies", <><strong className={styles.menuHeading}>Kevin Pei’s Stickies</strong><p className={styles.menuDescription}>A few notes about me.</p><hr /><Link href="/" onClick={(event) => switchDesktop(event, false)}>About Kevin</Link></>)}
-      {menuButton("File", <><a href={links[0].href}>Email Kevin…</a><hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Open idea board</Link>{!isBoard && <><hr /><button disabled={closed.includes(active)} onClick={() => closeNote(active)}>Close note</button></>}</>)}
+      {menuButton("File", <>
+        {isBoard && board?.owner && <><button disabled={!board.writable} onClick={() => { setMenu(null); board.newNote(); }}>New Note</button><hr /></>}
+        <a href={links[0].href}>Email Kevin…</a><hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Open idea board</Link><hr />
+        {isBoard
+          ? <button disabled={!board?.active} onClick={() => { setMenu(null); if (board?.active) board.close(board.active); }}>Close note</button>
+          : <button disabled={closed.includes(active)} onClick={() => closeNote(active)}>Close note</button>}
+        {isBoard && board?.ownerAvailable && <><hr /><button onClick={() => { setMenu(null); if (board.owner) board.signOut(); else board.ownerAccess(); }}>{board.owner ? "Sign Out" : "Owner Access…"}</button></>}
+      </>)}
       {!isBoard && menuButton("Color", <>{colors.map((color) => <button key={color} disabled={closed.includes(active)} onClick={() => { setPalette((previous) => ({ ...previous, [active]: color })); setMenu(null); }}><span className={`${styles.colorSwatch} ${styles[color]}`} />{color === "gray" ? "Gray" : color[0].toUpperCase() + color.slice(1)}<span className={styles.menuCheck}>{palette[active] === color ? "✓" : ""}</span></button>)}</>)}
-      {menuButton("Window", <>{!isBoard ? <><button onClick={reset}>Arrange All</button><button disabled={closed.includes(active)} onClick={() => { toggleCollapsed(active); setMenu(null); }}>{collapsed.includes(active) ? "Expand" : "Collapse"} Note</button><hr /></> : <strong className={styles.menuHeading}>Go to portfolio notes</strong>}{notes.map((note) => isBoard ? <Link key={note.id} href={`/#${note.id}`} onClick={(event) => switchDesktop(event, false, note.id)}>{note.title}</Link> : <button key={note.id} onClick={() => show(note.id)}><span className={styles.windowCheck}>{active === note.id && !closed.includes(note.id) ? "✓" : ""}</span>{note.title}{closed.includes(note.id) && <span className={styles.hiddenLabel}>closed</span>}</button>)}<hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Idea board</Link></>)}
-      {menuButton("Help", <>{isBoard ? <p className={styles.menuDescription}>Drag a sticky by its title bar.<br />Double-click the bar to collapse it.<br />Resize from the bottom-right corner.<br />Use Arrange all notes to restore the board.</p> : <><strong className={styles.menuHeading}>Make yourself at home.</strong><p className={styles.menuDescription}>Drag a note by its title bar.<br />Double-click the bar to fold it up.<br />Resize from the bottom-right corner.<br />Use Window to reopen a note.<br />Select a note, then choose a Color.</p><p className={styles.menuDescription}>Keyboard: focus a title bar.<br />Arrow keys move; Shift + arrows resize.</p></>}<hr />{isBoard ? <Link href="/" onClick={(event) => switchDesktop(event, false)}>Show portfolio notes</Link> : <button onClick={reset}>Show all notes</button>}</>)}
+      {menuButton("Window", isBoard ? <>
+        <button disabled={!board} onClick={() => { setMenu(null); board?.arrangeAll(); }}>Arrange All</button>
+        <button disabled={!board?.active} onClick={() => { setMenu(null); if (board?.active) board.toggleCollapsed(board.active); }}>{board?.collapsed ? "Expand" : "Collapse"} Note</button>
+        {board && board.notes.length > 0 && <><hr />{board.notes.map((note) => <button key={note.id} onClick={() => { setMenu(null); board.show(note.id); }}><span className={styles.windowCheck}>{board.active === note.id ? "✓" : ""}</span><span className={styles.menuLabel}>{note.title}</span>{note.closed && <span className={styles.hiddenLabel}>closed</span>}</button>)}</>}
+        <hr /><Link href="/" onClick={(event) => switchDesktop(event, false)}>Portfolio notes</Link>
+      </> : <><button onClick={reset}>Arrange All</button><button disabled={closed.includes(active)} onClick={() => { toggleCollapsed(active); setMenu(null); requestAnimationFrame(() => document.getElementById(active)?.focus({ preventScroll: true })); }}>{collapsed.includes(active) ? "Expand" : "Collapse"} Note</button><hr />{notes.map((note) => <button key={note.id} onClick={() => show(note.id)}><span className={styles.windowCheck}>{active === note.id && !closed.includes(note.id) ? "✓" : ""}</span>{note.title}{closed.includes(note.id) && <span className={styles.hiddenLabel}>closed</span>}</button>)}<hr /><Link href="/#stickies" onClick={(event) => switchDesktop(event, true)}>Idea board</Link></>)}
+      {menuButton("Help", <>{isBoard ? <p className={styles.menuDescription}>Drag a sticky by its title bar.<br />Double-click the bar to collapse it.<br />Resize from the bottom-right corner.<br />Choose Window › Arrange All to restore the board.</p> : <><strong className={styles.menuHeading}>Make yourself at home.</strong><p className={styles.menuDescription}>Drag a note by its title bar.<br />Double-click the bar to fold it up.<br />Resize from the bottom-right corner.<br />Use Window to reopen a note.<br />Select a note, then choose a Color.</p><p className={styles.menuDescription}>Keyboard: focus a title bar.<br />Arrow keys move; Shift + arrows resize.</p></>}<hr />{isBoard ? <Link href="/" onClick={(event) => switchDesktop(event, false)}>Show portfolio notes</Link> : <button onClick={reset}>Show all notes</button>}</>)}
       <div className={styles.menuRight}><span className={styles.owner}>{site.name}</span><time aria-label={`New York time: ${clock}`}>{clock}</time></div>
     </header>
     <p className={styles.wipBanner}><strong>WIP</strong><span>This portfolio is a work in progress.</span></p>
@@ -275,7 +290,7 @@ export function Stickies({ initialBoard = false }: { initialBoard?: boolean }) {
         </div>
       </section>
       <section ref={boardRef} id="board-desktop" tabIndex={-1} inert={!isBoard} className={`${styles.space} ${styles.boardSpace}`} aria-label="Idea Board desktop">
-        <div className={styles.boardSurface}>{boardVisited && <BulletinBoard active={isBoard} />}</div>
+        <div className={styles.boardSurface}>{boardVisited && <BulletinBoard active={isBoard} onMenu={setBoard} />}</div>
       </section>
     </main>
     {!isBoard && <footer className={styles.footer}><span>Kevin Pei’s desktop</span><button onClick={reset}>Arrange all notes</button></footer>}

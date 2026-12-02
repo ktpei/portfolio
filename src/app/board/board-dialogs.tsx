@@ -7,6 +7,12 @@ import styles from "./board.module.css";
 
 export type Mutate = (body: Record<string, unknown>) => Promise<void>;
 
+function commentDate(iso: string) {
+  const date = new Date(iso);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
 export function Dialog({ title, onClose, children, sheet = false }: { title: string; onClose: () => void; children: ReactNode; sheet?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -14,6 +20,8 @@ export function Dialog({ title, onClose, children, sheet = false }: { title: str
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // Start in the first field, as a macOS sheet does, rather than on the close button.
+    dialog?.querySelector<HTMLElement>("input:not([tabindex='-1']), textarea, select")?.focus();
     return () => dialog?.close();
   }, []);
 
@@ -135,7 +143,7 @@ export function Comments({ noteId, comments, canModerate, writable, mutate, onCl
 
   return <>
     {comments.length > 0 && <ol className={styles.comments}>{comments.map((comment) => <li key={comment.id}>
-      <p><strong>{comment.name}</strong></p>
+      <p><strong>{comment.name}</strong> <time className={styles.commentDate} dateTime={comment.createdAt}>{commentDate(comment.createdAt)}</time></p>
       <p>{comment.body}</p>
       {canModerate && <button type="button" aria-label={`Remove comment by ${comment.name}`} disabled={!writable || busy} onClick={() => void write({ action: "delete-comment", id: comment.id }, () => setNotice("Comment removed."))}>Remove</button>}
     </li>)}</ol>}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useQueries } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { notePlainText, parseNoteText, seedNotes, type BoardNote, type BoardSnapshot } from "@/lib/board";
@@ -11,7 +11,22 @@ import { Comments, Dialog, NoteEditor, OwnerUnlock, type Mutate } from "./board-
 import styles from "./board.module.css";
 
 type Connection = "loading" | "online" | "offline";
-type BoardProps = { active: boolean };
+type BoardProps = { active: boolean; onMenu?: (menu: BoardMenu) => void };
+export type BoardMenu = {
+  notes: { id: string; title: string; closed: boolean }[];
+  active?: string;
+  collapsed: boolean;
+  owner: boolean;
+  ownerAvailable: boolean;
+  writable: boolean;
+  arrangeAll: () => void;
+  show: (id: string) => void;
+  close: (id: string) => void;
+  toggleCollapsed: (id: string) => void;
+  newNote: () => void;
+  ownerAccess: () => void;
+  signOut: () => void;
+};
 type LiveBoard = { snapshot?: BoardSnapshot; connection: Connection };
 type BoardDialog = { kind: "unlock" | "new" } | { kind: "edit" | "comments"; id: string };
 
@@ -51,7 +66,7 @@ function LiveBulletinBoard(props: BoardProps) {
   return <BoardView {...props} live={{ snapshot: snapshot instanceof Error ? undefined : snapshot, connection }} />;
 }
 
-function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
+function BoardView({ active, onMenu, live }: BoardProps & { live?: LiveBoard }) {
   const [data, setData] = useState<BoardSnapshot>({ notes: seedNotes, comments: [], mode: "preview" });
   const [localConnection, setConnection] = useState<Connection>("loading");
   const [closed, setClosed, restoredClosed] = useDesktopPreference<string[]>("board:closed", []);
@@ -61,8 +76,7 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
   const [dialog, setDialog] = useState<BoardDialog | null>(null);
   const [ownerKey, setOwnerKey] = useState("");
   const [reactionError, setReactionError] = useState("");
-  const arrangeButton = useRef<HTMLButtonElement>(null);
-  const ownerButton = useRef<HTMLButtonElement>(null);
+  const boardRef = useRef<HTMLElement>(null);
   const dialogTrigger = useRef<HTMLElement | null>(null);
   if (!active && dialog) setDialog(null);
   if (live?.snapshot && live.snapshot !== data) setData(live.snapshot);
@@ -142,12 +156,27 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
     setCollapsed([]);
     setStack([]);
     setArrangement((value) => value + 1);
+    requestAnimationFrame(() => boardRef.current?.focus({ preventScroll: true }));
+  }
+
+  function showNote(id: string) {
+    setClosed((previous) => previous.filter((item) => item !== id));
+    setCollapsed((previous) => previous.filter((item) => item !== id));
+    activate(id);
+    requestAnimationFrame(() => {
+      const note = document.getElementById(`idea-${id}`);
+      note?.focus({ preventScroll: true });
+      note?.scrollIntoView({ block: "nearest" });
+    });
   }
 
   function closeNote(id: string) {
-    setClosed((previous) => [...previous, id]);
+    setClosed((previous) => [...new Set([...previous, id])]);
     setStack((previous) => previous.filter((item) => item !== id));
-    arrangeButton.current?.focus();
+    // Like native Stickies, focus moves to the next note in front.
+    const next = [...stack].reverse().find((item) => item !== id && !closed.includes(item) && notes.some((note) => note.id === item))
+      ?? notes.find((note) => note.id !== id && !closed.includes(note.id))?.id;
+    requestAnimationFrame(() => (next ? document.getElementById(`idea-${next}`) : boardRef.current)?.focus({ preventScroll: true }));
   }
 
   function toggleCollapsed(id: string) {
@@ -157,37 +186,54 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
   const visibleNotes = notes.filter((note) => !closed.includes(note.id));
   const selectedNote = dialog && "id" in dialog ? notes.find((note) => note.id === dialog.id) : undefined;
   const writable = data.mode !== "preview" && connection === "online";
-  function openDialog(next: BoardDialog, trigger: HTMLElement) {
+  function openDialog(next: BoardDialog, trigger: HTMLElement | null) {
     dialogTrigger.current = trigger;
     setDialog(next);
   }
 
   function closeDialog(focusTarget = dialogTrigger.current) {
     setDialog(null);
-    requestAnimationFrame(() => (focusTarget?.isConnected ? focusTarget : arrangeButton.current)?.focus());
+    requestAnimationFrame(() => (focusTarget?.isConnected ? focusTarget : boardRef.current)?.focus({ preventScroll: true }));
   }
 
-  return <section className={styles.board} aria-label="Idea board">
-    <div className={styles.toolbar}>
-      <div className={styles.boardHeading}>
-        <h1>Idea board</h1>
-        <p>Feel free to leave comments.</p>
-      </div>
-      {ownerKey && <button type="button" aria-haspopup="dialog" disabled={!writable} onClick={(event) => openDialog({ kind: "new" }, event.currentTarget)}>New sticky</button>}
-      <button type="button" ref={arrangeButton} onClick={arrangeAll}>Arrange all notes</button>
-      {data.mode !== "preview" && <button type="button" ref={ownerButton} aria-haspopup={ownerKey ? undefined : "dialog"} onClick={(event) => ownerKey ? setOwnerKey("") : openDialog({ kind: "unlock" }, event.currentTarget)}>{ownerKey ? "Sign out" : "Owner access"}</button>}
+  // The desktop's menu bar shows these commands while the board is in front.
+  const activeNote = visibleNotes.some((note) => note.id === stack.at(-1)) ? stack.at(-1) : undefined;
+  const menuSignature = JSON.stringify([notes.map((note) => [note.id, note.title]), closed, collapsed, stack, ownerKey !== "", data.mode, writable]);
+  const publishMenu = useEffectEvent(() => onMenu?.({
+    notes: notes.map((note) => ({ id: note.id, title: notePlainText(note.title), closed: closed.includes(note.id) })),
+    active: activeNote,
+    collapsed: activeNote !== undefined && collapsed.includes(activeNote),
+    owner: ownerKey !== "",
+    ownerAvailable: data.mode !== "preview",
+    writable,
+    arrangeAll,
+    show: showNote,
+    close: closeNote,
+    toggleCollapsed: (id) => {
+      toggleCollapsed(id);
+      requestAnimationFrame(() => document.getElementById(`idea-${id}`)?.focus({ preventScroll: true }));
+    },
+    newNote: () => openDialog({ kind: "new" }, null),
+    ownerAccess: () => openDialog({ kind: "unlock" }, null),
+    signOut: () => setOwnerKey(""),
+  }));
+  useEffect(() => publishMenu(), [menuSignature]);
+
+  return <section ref={boardRef} tabIndex={-1} className={styles.board} aria-label="Idea board">
+    <div className={styles.boardHeading}>
+      <h1>Idea board</h1>
+      <p>Feel free to leave comments.</p>
     </div>
     {connection === "offline" && <p role="status" className={styles.notice}>Reconnecting to the board. Showing the last loaded ideas.</p>}
     {reactionError && <p role="alert" className={styles.notice}>{reactionError}</p>}
-    {visibleNotes.length ? <div className={styles.notesScroll} tabIndex={0} role="region" aria-label="Idea board notes"><div className={`${stickyStyles.workspace} ${styles.workspace}`} style={{ "--rows": Math.ceil(notes.length / 3) } as CSSProperties}>
-      {notes.map((note, position) => {
+    {visibleNotes.length ? <div className={styles.notesScroll} tabIndex={0} role="region" aria-label="Idea board notes"><div className={`${stickyStyles.workspace} ${styles.workspace}`}>
+      {notes.map((note) => {
         if (closed.includes(note.id)) return null;
         const title = notePlainText(note.title);
-        const column = position % 3;
-        const row = Math.floor(position / 3);
+        const commentCount = data.comments.filter((comment) => comment.noteId === note.id).length;
         return <StickyWindow
           key={`${note.id}-${arrangement}`}
-          note={{ id: `idea-${note.id}`, title, x: 3 + column * 33, y: 24 + row * 222 + (column === 1 ? 18 : 0), width: 28, height: 184 }}
+          note={{ id: `idea-${note.id}`, title, x: 0, y: 0, width: 28, height: 184 }}
           color={note.color === "lavender" ? "purple" : note.color}
           active={stack.at(-1) === note.id}
           order={notes.length + stack.indexOf(note.id) + 1}
@@ -198,8 +244,9 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
           bodyClassName={styles.ideaBody}
           titleBarActions={<>
             <NoteLike note={note} disabled={!writable} mutate={mutate} onError={setReactionError} />
-            <button type="button" className={styles.comment} title="Comments" aria-label="Comments" aria-haspopup="dialog" onClick={(event) => openDialog({ kind: "comments", id: note.id }, event.currentTarget)}>
+            <button type="button" className={styles.comment} title="Comments" aria-label={commentCount ? `Comments (${commentCount})` : "Comments"} aria-haspopup="dialog" onClick={(event) => openDialog({ kind: "comments", id: note.id }, event.currentTarget)}>
               <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5.5A7 7 0 0 1 11 4h2a7 7 0 0 1 7 7Z" /></svg>
+              {commentCount > 0 && commentCount}
             </button>
           </>}
         >
@@ -208,12 +255,12 @@ function BoardView({ active, live }: BoardProps & { live?: LiveBoard }) {
           {ownerKey && <button type="button" className={styles.edit} aria-haspopup="dialog" disabled={!writable} onClick={(event) => openDialog({ kind: "edit", id: note.id }, event.currentTarget)}>Edit</button>}
         </StickyWindow>;
       })}
-    </div></div> : <p className={styles.notice}>{notes.length ? "All notes are closed." : "No ideas here."}</p>}
+    </div></div> : notes.length ? <div className={styles.notice}><p>All notes are closed.</p><button type="button" onClick={arrangeAll}>Reopen all notes</button></div> : <p className={styles.notice}>No ideas here.</p>}
     {dialog?.kind === "unlock" && <Dialog title="Owner access" onClose={closeDialog}>
-      <OwnerUnlock onUnlock={(key) => { setOwnerKey(key); closeDialog(ownerButton.current); }} />
+      <OwnerUnlock onUnlock={(key) => { setOwnerKey(key); closeDialog(); }} />
     </Dialog>}
     {(dialog?.kind === "new" || dialog?.kind === "edit") && <Dialog title={dialog.kind === "edit" ? "Edit sticky" : "New sticky"} onClose={closeDialog}>
-      {dialog.kind === "new" || selectedNote ? <NoteEditor note={selectedNote} disabled={!writable} mutate={mutate} onDone={(removed) => closeDialog(removed ? arrangeButton.current : dialogTrigger.current)} /> : <p>This sticky was removed.</p>}
+      {dialog.kind === "new" || selectedNote ? <NoteEditor note={selectedNote} disabled={!writable} mutate={mutate} onDone={(removed) => closeDialog(removed ? null : dialogTrigger.current)} /> : <p>This sticky was removed.</p>}
     </Dialog>}
     {dialog?.kind === "comments" && <Dialog title={selectedNote ? `Comments on ${notePlainText(selectedNote.title)}` : "Comments"} onClose={closeDialog} sheet={!!selectedNote}>
       {selectedNote ? <Comments noteId={selectedNote.id} comments={data.comments.filter((comment) => comment.noteId === selectedNote.id)}
@@ -252,9 +299,11 @@ function NoteLike({ note, disabled, mutate, onError }: { note: BoardNote; disabl
     }
   }
 
+  const likes = Math.max(0, note.score ?? 0);
   return (
-    <button type="button" className={styles.heart} title={liked ? "Unlike" : "Like"} aria-label="Like this idea" aria-pressed={liked} disabled={disabled || busy} onClick={() => void toggleLike()}>
+    <button type="button" className={styles.heart} title={liked ? "Unlike" : "Like"} aria-label={likes ? `Like this idea (${likes})` : "Like this idea"} aria-pressed={liked} disabled={disabled || busy} onClick={() => void toggleLike()}>
       <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8Z" /></svg>
+      {likes > 0 && likes}
     </button>
   );
 }

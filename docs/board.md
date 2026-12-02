@@ -1,10 +1,12 @@
 # Idea board
 
-Open the board at `/board`, `/#stickies`, or through the portfolio's desktop navigation. On a wide screen, drag a sticky by its title bar and resize it from the bottom-right corner. Double-click the title bar to collapse or expand it. The browser remembers the layout across refreshes. **Arrange all notes** reopens notes and restores their default layout.
+Open the board at `/board`, `/#stickies`, or through the portfolio's desktop navigation. Wide screens tile the ideas in three columns, and each sticky fits its text up to 360 px before the text scrolls. Drag a sticky by its title bar and resize it from the bottom-right corner. A resized sticky overlaps its neighbors without moving the notes below it. Double-click the title bar to collapse or expand it. The browser remembers the layout across refreshes.
+
+While the board is in front, its commands live in the menu bar, as in native Stickies. **Window › Arrange All** reopens notes and restores their default layout. The Window menu also collapses or expands the front sticky and lists every idea. Choose an idea to bring it forward, reopening it if it was closed. **File › Close note** closes the front sticky, and focus moves to the next note. When every note is closed, the board offers **Reopen all notes**.
 
 The board’s notes area scrolls with the wheel, trackpad, touch, or keyboard. The outer scrollbar is hidden. Tab to **Idea board notes** to scroll the area with the keyboard.
 
-In each sticky’s title bar, the heart toggles a reaction for this browser and the speech bubble opens the public discussion. Both controls remain available on collapsed notes. Posted comments appear above the composer. Leave the name blank to post as **Anonymous**. **Owner access** unlocks creating, editing, and deleting stickies and moderating comments until sign-out or page reload.
+In each sticky’s title bar, the heart toggles a reaction for this browser and the speech bubble opens the public discussion. Each control shows its total once the idea has a reaction or comment. Both controls remain available on collapsed notes. Posted comments appear above the composer with the date they were posted. Leave the name blank to post as **Anonymous**. **File › Owner Access…** unlocks creating, editing, and deleting stickies and moderating comments until **File › Sign Out** or page reload. Owners create stickies with **File › New Note**. Board dialogs open with the first field focused.
 
 Click outside an open board dialog or press Escape to dismiss it. `/board?idea=<id>` reopens a locally closed sticky and brings it into view.
 

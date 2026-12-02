@@ -1,15 +1,9 @@
 .board { height: 100%; display: flex; flex-direction: column; }
-.toolbar {
-  flex: none;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  padding-inline: 3%;
-}
+.board:focus { outline: none; }
 
 .boardHeading {
-  margin-right: auto;
+  flex: none;
+  padding-inline: 3%;
 }
 
 .boardHeading h1 {
@@ -20,16 +14,16 @@
 
 .boardHeading p { font-size: 14px; color: #35434e; }
 
-:global([data-wallpaper-selected]) :is(.toolbar, .boardHeading p, .notice) {
+:global([data-wallpaper-selected]) :is(.boardHeading, .boardHeading p, .notice) {
   color: #fff;
   text-shadow: var(--desktop-label-shadow);
 }
-:global([data-wallpaper-selected]) .toolbar button { text-shadow: inherit; }
+:global([data-wallpaper-selected]) .notice button { text-shadow: inherit; }
 
 .board button { cursor: pointer; }
 .board button:disabled { cursor: default; opacity: .55; }
-.toolbar button { min-height: 44px; }
-.toolbar :is(a, button):hover, .edit { text-decoration: underline; }
+.notice button { min-height: 44px; text-decoration: underline; }
+.edit { text-decoration: underline; }
 
 .notice {
   padding: 12px 3%;
@@ -40,8 +34,13 @@
 .notesScroll:focus-visible { outline: 2px solid #1859a5; outline-offset: -2px; }
 .board .workspace { isolation: isolate; }
 
+/* Wide screens tile the ideas in three columns. Each sticky fits its text until the visitor resizes it. */
 @media (min-width: 1000px) {
-  .board .workspace { min-height: calc(222px * var(--rows) + 52px); }
+  .board .workspace { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 38px 5%; align-items: start; padding: 24px 3% 52px; }
+  .board .workspace > article { position: relative; left: auto; top: auto; width: 100%; height: auto; max-width: none; max-height: 360px; transform: translate(var(--offset-x), var(--offset-y)); }
+  .board .workspace > article:nth-child(3n + 2) { margin-top: 18px; }
+  /* A resized sticky keeps its original row height so the notes below it stay put. */
+  .board .workspace > article[data-resized] { width: var(--width); height: var(--height); max-height: none; margin-bottom: calc(var(--slot) - var(--height)); }
 }
 
 @media (max-width: 999px) {
@@ -62,7 +61,7 @@
 }
 
 .ideaBody .edit { color: #173f94; margin-top: 8px; font-size: 12px; min-height: 30px; }
-.board :is(.heart, .comment) { color: #353434; }
+.board :is(.heart, .comment) { color: #353434; width: auto; min-width: 25px; padding-inline: 6px; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .board :is(.heart, .comment):hover:not(:disabled) { background: #0001; }
 .board :is(.heart, .comment):focus-visible { outline-offset: -2px; }
 :is(.heart, .comment) svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
@@ -99,6 +98,7 @@
 .comments { display: grid; gap: 10px; }
 .comments li { border-bottom: 1px solid #c4c6bf; padding-bottom: 8px; }
 .comments li p { white-space: pre-wrap; }
+.commentDate { margin-left: 4px; color: #6e6e73; font-size: 11px; }
 .comments button { text-decoration: underline; min-height: 44px; }
 .dialog [role="alert"] { color: #9b2440; }
 
@@ -132,4 +132,5 @@
 @media (max-width: 600px) {
   .workspace .ideaBody { max-height: 16rem; overflow: auto; }
   .ideaBody .edit { min-height: 44px; }
+  .board :is(.heart, .comment) { min-width: 34px; }
 }

@@ -29,7 +29,7 @@
 .menuSelected { color: #fff; background: #286ed8 !important; }
 .menuRight { display: flex; align-items: center; gap: 20px; margin-left: auto; white-space: nowrap; }
 .owner { opacity: .75; }
-.dropdown { position: absolute; top: 30px; left: 0; min-width: 232px; padding: 5px; background: #f1f1f0f5; backdrop-filter: blur(25px); box-shadow: 0 8px 22px #0003, 0 0 0 1px #0002; border-radius: 0 0 6px 6px; z-index: 60; }
+.dropdown { position: absolute; top: 30px; left: 0; min-width: 232px; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 5px; background: #f1f1f0f5; backdrop-filter: blur(25px); box-shadow: 0 8px 22px #0003, 0 0 0 1px #0002; border-radius: 0 0 6px 6px; z-index: 60; }
 .dropdown > :is(button, a) { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 29px; padding: 5px 10px; text-align: left; white-space: nowrap; border-radius: 3px; }
 .dropdown > :is(button, a):hover, .dropdown > :is(button, a):focus-visible { background: #286ed8; color: white; outline: none; }
 .dropdown > button:disabled { opacity: .4; cursor: default; background: transparent; color: inherit; }
@@ -38,6 +38,7 @@
 .menuDescription { max-width: 28rem; padding: 4px 10px 8px; line-height: 1.7; font-size: 12px; color: #555; }
 .menuCheck { margin-left: auto; }
 .windowCheck { width: 10px; flex-shrink: 0; }
+.menuLabel { min-width: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .hiddenLabel { font-size: 11px; opacity: .6; margin-left: auto; }
 .colorSwatch { width: 14px; height: 14px; display: block; background: var(--note); border: 1px solid #0002; }
 .wipBanner { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 10px; padding: 9px 16px; margin: 0; background: #fff6a0; color: #493d16; font-size: 13px; line-height: 1.4; }
@@ -109,7 +110,6 @@
 .portfolioSpace { padding-left: 96px; }
 .portfolioSpace > .workspace { height: 100%; width: 100%; }
 .portfolioSpace .noteBody { overflow-y: auto; }
-.portfolioSpace .noteTitle { opacity: 1; }
 @media (min-width: 1000px) {
   .workspace > .note {
     max-width: calc(100% - 12px);
@@ -140,7 +140,6 @@
   .portfolioSpace .note { min-height: 0; }
   .note { position: relative; left: auto; top: auto; width: 100%; height: auto; max-height: 520px; transform: none; }
   .noteBar { touch-action: auto; cursor: default; }
-  .noteTitle { opacity: .65; }
   .noteBody { max-height: 475px; padding: 17px; }
   .resizeGrip { display: none; }
   .owner { display: none; }
